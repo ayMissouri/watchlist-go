@@ -60,6 +60,21 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, redirectCookie)
 
+	tvCookie := &http.Cookie{Name: "oauth_tv", Path: "/", MaxAge: -1}
+	if r.URL.Query().Has("tv") {
+		code := normalizeTVCode(r.URL.Query().Get("tv"))
+		if !tvPending(code) {
+			http.Redirect(w, r, "/tv?expired", http.StatusSeeOther)
+			return
+		}
+		tvCookie.Value = code
+		tvCookie.MaxAge = 300
+		tvCookie.HttpOnly = true
+		tvCookie.Secure = os.Getenv("ENV") == "production"
+		tvCookie.SameSite = http.SameSiteLaxMode
+	}
+	http.SetCookie(w, tvCookie)
+
 	http.Redirect(w, r, auth.OAuthConfig.AuthCodeURL(state), http.StatusTemporaryRedirect)
 }
 
@@ -90,6 +105,12 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 		nativeRedirect = c.Value
 	}
 	http.SetCookie(w, &http.Cookie{Name: "oauth_redirect", MaxAge: -1, Path: "/"})
+
+	var tvCode string
+	if c, err := r.Cookie("oauth_tv"); err == nil {
+		tvCode = c.Value
+	}
+	http.SetCookie(w, &http.Cookie{Name: "oauth_tv", MaxAge: -1, Path: "/"})
 
 	code := r.URL.Query().Get("code")
 	if code == "" {
@@ -133,6 +154,15 @@ func (h *AuthHandler) Callback(w http.ResponseWriter, r *http.Request) {
 				"user_agent": r.UserAgent(),
 			},
 		})
+	}
+
+	if tvCode != "" {
+		if completeTVLogin(tvCode, token) {
+			tvPageHTML(w, http.StatusOK, tvPageData{Title: "You're signed in", Message: "Your TV will pick it up in a moment. You can close this page."})
+		} else {
+			tvPageHTML(w, http.StatusGone, tvPageData{Title: "That code expired", Message: "Start again from the sign-in screen on your TV."})
+		}
+		return
 	}
 
 	if nativeRedirect != "" {

@@ -71,12 +71,15 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 		}
 
 		r.Get("/health", handlers.Health(database))
+		r.Get("/tv", authHandler.TVPage)
 
 		// Public auth routes
 		r.Route("/auth", func(r chi.Router) {
 			r.Get("/login", authHandler.Login)
 			r.Get("/callback", authHandler.Callback)
 			r.Post("/review-login", authHandler.ReviewLogin)
+			r.Post("/tv", authHandler.TVStart)
+			r.Post("/tv/poll", authHandler.TVPoll)
 
 			r.With(middleware.RequireAuth).Get("/me", authHandler.Me)
 			r.With(middleware.RequireAuth).Patch("/me", authHandler.UpdateMe)
