@@ -83,6 +83,20 @@ func (d *DB) UpdateSettings(ctx context.Context, id string, patch json.RawMessag
 	return err
 }
 
+func (d *DB) GetYoutubeToken(ctx context.Context, id string) ([]byte, error) {
+	var sealed []byte
+	err := d.Pool.QueryRow(ctx, `SELECT youtube_token FROM users WHERE id = $1`, id).Scan(&sealed)
+	return sealed, err
+}
+
+func (d *DB) SetYoutubeToken(ctx context.Context, id string, sealed []byte) error {
+	_, err := d.Pool.Exec(ctx, `
+		UPDATE users SET youtube_token = $2, updated_at = NOW()
+		WHERE id = $1
+	`, id, sealed)
+	return err
+}
+
 func (d *DB) AddSeenUpdate(ctx context.Context, id, tag string) error {
 	_, err := d.Pool.Exec(ctx, `
 		UPDATE users SET seen_updates = array_append(seen_updates, $2), updated_at = NOW()

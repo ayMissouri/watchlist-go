@@ -314,8 +314,76 @@ func (c *Client) MovieDetail(ctx context.Context, id string) (*models.MovieDetai
 		}
 		m := toDetail(d, "movie")
 		m.BehaviorHints.DefaultVideoID = &m.ID
+		if c := d.BelongsToCollection; c != nil && c.ID != 0 {
+			col := toCollection(*c)
+			m.Collection = &col
+		}
 		return &m, nil
 	})
+}
+
+// maxCollectionResults caps the collections a search returns beside its titles.
+const maxCollectionResults = 6
+
+// Collection is a movie franchise and its movies, oldest first (unreleased ones last). Cached
+// for a day.
+func (c *Client) Collection(ctx context.Context, id int) (*models.Collection, error) {
+	return cached(c, "collection/"+strconv.Itoa(id), detailCacheTTL, func() (*models.Collection, error) {
+		var raw tmdbCollection
+		if err := c.get(ctx, "/collection/"+strconv.Itoa(id), nil, &raw); err != nil {
+			return nil, err
+		}
+		col := toCollection(raw)
+		parts := slices.Clone(raw.Parts)
+		slices.SortStableFunc(parts, func(a, b tmdbListItem) int {
+			switch {
+			case a.ReleaseDate == b.ReleaseDate:
+				return 0
+			case a.ReleaseDate == "":
+				return 1
+			case b.ReleaseDate == "":
+				return -1
+			}
+			return strings.Compare(a.ReleaseDate, b.ReleaseDate)
+		})
+		seen := map[int]bool{}
+		for _, p := range parts {
+			if seen[p.ID] {
+				continue
+			}
+			seen[p.ID] = true
+			it := toItem(p, "movie")
+			it.ReleaseDate = p.ReleaseDate
+			col.Parts = append(col.Parts, it)
+		}
+		return &col, nil
+	})
+}
+
+// SearchCollections finds movie franchises by name ("Harry Potter"), without their movies.
+func (c *Client) SearchCollections(ctx context.Context, query string) ([]models.Collection, error) {
+	var page tmdbCollectionPage
+	if err := c.get(ctx, "/search/collection", url.Values{"query": {query}}, &page); err != nil {
+		return nil, err
+	}
+	out := make([]models.Collection, 0, min(len(page.Results), maxCollectionResults))
+	for _, r := range page.Results {
+		if len(out) == maxCollectionResults {
+			break
+		}
+		out = append(out, toCollection(r))
+	}
+	return out, nil
+}
+
+func toCollection(c tmdbCollection) models.Collection {
+	return models.Collection{
+		ID:         strconv.Itoa(c.ID),
+		Name:       c.Name,
+		Overview:   c.Overview,
+		Poster:     image("w500", c.PosterPath),
+		Background: image("w1280", c.BackdropPath),
+	}
 }
 
 func (c *Client) SeriesDetail(ctx context.Context, id string) (*models.SeriesDetail, error) {

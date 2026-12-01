@@ -243,6 +243,19 @@ type MovieDetail struct {
 	Videos         []Episode       `json:"videos,omitempty"`
 	Links          []Link          `json:"links,omitempty"`
 	BehaviorHints  BehaviorHints   `json:"behaviorHints,omitempty"`
+	// The franchise a movie belongs to (TMDB's collections), without its movies: /meta/collection/{id} has those.
+	Collection *Collection `json:"collection,omitempty"`
+}
+
+// Collection is a movie franchise (TMDB collection), such as the Harry Potter films.
+type Collection struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Overview   string `json:"overview,omitempty"`
+	Poster     string `json:"poster,omitempty"`
+	Background string `json:"background,omitempty"`
+	// Its movies in release order, unreleased ones last. Only on /meta/collection/{id}.
+	Parts []DiscoverItem `json:"parts,omitempty"`
 }
 
 type SeriesDetail struct {
@@ -279,6 +292,8 @@ type SearchResponse struct {
 	Items []DiscoverItem `json:"items"`
 	Query string         `json:"query"`
 	Type  string         `json:"type,omitempty"` // leave empty for mixed results
+	// Movie franchises matching the query (mixed and movie searches only), without their movies.
+	Collections []Collection `json:"collections,omitempty"`
 }
 
 type BulkDeleteRequest struct {

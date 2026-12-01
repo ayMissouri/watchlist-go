@@ -49,6 +49,7 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 		Calendar: calendarSvc,
 	}
 	lobbyHandler := &handlers.LobbyHandler{DB: database, Lobbies: lobby.NewManager()}
+	musicHandler := &handlers.MusicHandler{DB: database}
 
 	var amiModel handlers.AMIModel
 	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
@@ -83,6 +84,9 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 
 			r.With(middleware.RequireAuth).Get("/me", authHandler.Me)
 			r.With(middleware.RequireAuth).Patch("/me", authHandler.UpdateMe)
+			r.With(middleware.RequireAuth).Get("/youtube", authHandler.YoutubeToken)
+			r.With(middleware.RequireAuth).Put("/youtube", authHandler.SetYoutubeToken)
+			r.With(middleware.RequireAuth).Delete("/youtube", authHandler.DeleteYoutubeToken)
 		})
 
 		r.Route("/watchlist", watchlistRoutes(wlHandler))
@@ -125,6 +129,27 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 		})
 
 		// Public browse routes
+		r.Route("/me/music", func(r chi.Router) {
+			r.Use(middleware.RequireAuth)
+
+			r.Get("/playlists", musicHandler.ListPlaylists)
+			r.Post("/playlists", musicHandler.CreatePlaylist)
+			r.Get("/playlists/{id}", musicHandler.GetPlaylist)
+			r.Patch("/playlists/{id}", musicHandler.UpdatePlaylist)
+			r.Delete("/playlists/{id}", musicHandler.DeletePlaylist)
+			r.Post("/playlists/{id}/tracks", musicHandler.AddPlaylistTracks)
+			r.Delete("/playlists/{id}/tracks/{trackId}", musicHandler.RemovePlaylistTrack)
+			r.Put("/playlists/{id}/order", musicHandler.ReorderPlaylist)
+
+			r.Get("/likes", musicHandler.ListLikes)
+			r.Put("/likes/{trackId}", musicHandler.Like)
+			r.Delete("/likes/{trackId}", musicHandler.Unlike)
+
+			r.Get("/library", musicHandler.ListLibrary)
+			r.Put("/library/{kind}/{id}", musicHandler.SaveToLibrary)
+			r.Delete("/library/{kind}/{id}", musicHandler.RemoveFromLibrary)
+		})
+
 		r.Route("/discover", func(r chi.Router) {
 			r.Use(middleware.OptionalAuth)
 
@@ -140,6 +165,7 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 			r.Get("/anime/{id}", discoverHandler.AnimeDetail)
 			r.Get("/anime/{id}/episodes", discoverHandler.AnimeEpisodes)
 			r.Get("/person/{id}", discoverHandler.PersonDetail)
+			r.Get("/collection/{id}", discoverHandler.CollectionDetail)
 			r.Get("/{type}/{id}/recommendations", discoverHandler.Recommendations)
 		})
 

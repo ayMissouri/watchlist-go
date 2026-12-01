@@ -104,6 +104,20 @@ type tmdbDetail struct {
 	Images struct {
 		Logos []tmdbImage `json:"logos"`
 	} `json:"images"`
+	BelongsToCollection *tmdbCollection `json:"belongs_to_collection"`
+}
+
+type tmdbCollection struct {
+	ID           int            `json:"id"`
+	Name         string         `json:"name"`
+	Overview     string         `json:"overview"`
+	PosterPath   string         `json:"poster_path"`
+	BackdropPath string         `json:"backdrop_path"`
+	Parts        []tmdbListItem `json:"parts"`
+}
+
+type tmdbCollectionPage struct {
+	Results []tmdbCollection `json:"results"`
 }
 
 type tmdbEpisode struct {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -188,6 +189,46 @@ func (h *DiscoverHandler) MovieDetail(w http.ResponseWriter, r *http.Request) {
 	jsonOK(w, detail)
 }
 
+// CollectionDetail godoc
+// @Summary     Get a movie collection
+// @Description A movie franchise (TMDB collection, e.g. 1241 for Harry Potter) and its movies in release order, unreleased ones last. A movie's `collection` names its own. Cached for a day.
+// @Tags        meta
+// @Produce     json
+// @Param       id  path     int true "TMDB collection id"
+// @Success     200 {object} models.Collection
+// @Failure     400 {object} map[string]string
+// @Failure     404 {object} map[string]string
+// @Failure     502 {object} map[string]string
+// @Router      /meta/collection/{id} [get]
+func (h *DiscoverHandler) CollectionDetail(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil || id <= 0 {
+		jsonError(w, "id must be a TMDB collection id", http.StatusBadRequest)
+		return
+	}
+	col, err := h.Meta.Collection(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, meta.ErrNotFound) {
+			jsonError(w, "collection not found", http.StatusNotFound)
+			return
+		}
+		jsonError(w, "could not fetch the collection", http.StatusBadGateway)
+		return
+	}
+	jsonOK(w, col)
+}
+
+// searchCollections runs beside a movie search: franchises matching the query. A failure only
+// leaves them out.
+func (h *DiscoverHandler) searchCollections(ctx context.Context, query string) <-chan []models.Collection {
+	out := make(chan []models.Collection, 1)
+	go func() {
+		cols, _ := h.Meta.SearchCollections(ctx, query)
+		out <- cols
+	}()
+	return out
+}
+
 // SeriesDetail godoc
 // @Summary     Get series details
 // @Description Everything we know about a series, episodes included (they're in `videos`). Cached for a day.
@@ -339,6 +380,7 @@ func (h *DiscoverHandler) PersonDetail(w http.ResponseWriter, r *http.Request) {
 // @Summary     Search movies and shows
 // @Description Search by title. Leave `type` out and you get movies and shows mixed together, newest first.
 // @Description Anime is only searched with `type=anime` (MyAnimeList needs at least 3 characters).
+// @Description Mixed and movie searches also return matching movie collections (franchises) in `collections`.
 // @Tags        search
 // @Produce     json
 // @Param       q    query string true  "Search query"
@@ -363,13 +405,14 @@ func (h *DiscoverHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 	switch mediaType {
 	case "movie":
+		cols := h.searchCollections(r.Context(), query)
 		items, err := h.Meta.SearchMovies(r.Context(), query)
 		if err != nil {
 			jsonError(w, "search failed", http.StatusBadGateway)
 			return
 		}
 		h.trackSearch(r, query, "movie", len(items))
-		jsonOK(w, models.SearchResponse{Items: items, Query: query, Type: "movie"})
+		jsonOK(w, models.SearchResponse{Items: items, Query: query, Type: "movie", Collections: <-cols})
 
 	case "series":
 		items, err := h.Meta.SearchSeries(r.Context(), query)
@@ -410,6 +453,7 @@ func (h *DiscoverHandler) Search(w http.ResponseWriter, r *http.Request) {
 			*dest = result
 		}
 
+		cols := h.searchCollections(r.Context(), query)
 		wg.Add(2)
 		go fetch(h.Meta.SearchMovies, &movies)
 		go fetch(h.Meta.SearchSeries, &series)
@@ -422,7 +466,7 @@ func (h *DiscoverHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 		merged := meta.MergeAndWeight(movies, series)
 		h.trackSearch(r, query, "", len(merged))
-		jsonOK(w, models.SearchResponse{Items: merged, Query: query})
+		jsonOK(w, models.SearchResponse{Items: merged, Query: query, Collections: <-cols})
 	}
 }
 
