@@ -41,6 +41,8 @@ func TestMusicPlays(t *testing.T) {
 		{ClientID: "1", Track: wap, Artists: []string{"Cardi B", "Megan Thee Stallion"}, PlayedAt: day.UnixMilli(), ListenedMs: 188_000, Completed: true, Counted: true, SourceKind: "album", SourceID: "MPREb_1"},
 		{ClientID: "2", Track: wap, Artists: []string{"Cardi B", "Megan Thee Stallion"}, PlayedAt: day.Add(4 * time.Minute).UnixMilli(), ListenedMs: 120_000, Counted: true},
 		{ClientID: "3", Track: up, Artists: []string{"Cardi B"}, PlayedAt: day.Add(8 * time.Minute).UnixMilli(), ListenedMs: 5_000},
+		// A skip of another song on WAP's album, played last: it mustn't become the album's artist.
+		{ClientID: "4", Track: models.MusicTrack{ID: "aaaaaaaaaaa", Title: "Other", Artist: "Someone Else", Album: "WAP"}, Artists: []string{"Someone Else"}, PlayedAt: day.Add(9 * time.Minute).UnixMilli(), ListenedMs: 2_000},
 	}
 	if err := d.AddMusicPlays(ctx, user, plays); err != nil {
 		t.Fatal(err)
@@ -62,7 +64,7 @@ func TestMusicPlays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Plays != 2 || s.Skips != 1 || s.Tracks != 1 || s.Artists != 2 || s.Minutes != 5 {
+	if s.Plays != 2 || s.Skips != 2 || s.Tracks != 1 || s.Artists != 2 || s.Minutes != 5 {
 		t.Errorf("totals: got plays %d skips %d tracks %d artists %d minutes %d", s.Plays, s.Skips, s.Tracks, s.Artists, s.Minutes)
 	}
 	if len(s.TopTracks) != 1 || s.TopTracks[0].Track.ID != wap.ID || s.TopTracks[0].Plays != 2 {
@@ -71,7 +73,7 @@ func TestMusicPlays(t *testing.T) {
 	if len(s.TopArtists) != 2 || s.TopArtists[0].Name != "Cardi B" || s.TopArtists[0].Plays != 2 {
 		t.Errorf("top artists: got %+v", s.TopArtists)
 	}
-	if len(s.TopAlbums) != 1 || s.TopAlbums[0].Title != "WAP" {
+	if len(s.TopAlbums) != 1 || s.TopAlbums[0].Title != "WAP" || s.TopAlbums[0].Artist != "Cardi B" {
 		t.Errorf("top albums: got %+v", s.TopAlbums)
 	}
 	// Local time: just after midnight on Tuesday 2 June.

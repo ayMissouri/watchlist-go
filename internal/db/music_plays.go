@@ -120,9 +120,10 @@ func (d *DB) MusicStats(ctx context.Context, userID string, from, to time.Time, 
 		return s, err
 	}
 
-	// An artist's picture is the cover of the song of theirs played most recently.
+	// An artist's picture is the cover of the song of theirs played most recently (the app swaps
+	// in their photo). Skips don't count for it, or for an album's artist and cover below.
 	rows, err = d.Pool.Query(ctx, musicPeriod+`
-		SELECT a, (array_agg(cover_url ORDER BY played_at DESC))[1],
+		SELECT a, (array_agg(cover_url ORDER BY played_at DESC) FILTER (WHERE counted))[1],
 		       COUNT(*) FILTER (WHERE counted) AS plays, SUM(listened_ms) / 60000
 		FROM period, unnest(artists) a
 		GROUP BY a
@@ -147,7 +148,8 @@ func (d *DB) MusicStats(ctx context.Context, userID string, from, to time.Time, 
 	}
 
 	rows, err = d.Pool.Query(ctx, musicPeriod+`
-		SELECT album, (array_agg(artist ORDER BY played_at DESC))[1], (array_agg(cover_url ORDER BY played_at DESC))[1],
+		SELECT album, (array_agg(artist ORDER BY played_at DESC) FILTER (WHERE counted))[1],
+		       (array_agg(cover_url ORDER BY played_at DESC) FILTER (WHERE counted))[1],
 		       COUNT(*) FILTER (WHERE counted) AS plays, SUM(listened_ms) / 60000
 		FROM period
 		WHERE album <> ''
