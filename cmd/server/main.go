@@ -24,6 +24,8 @@ import (
 	// net/http provides HTTP client and server implementations
 	"net/http"
 	"os"
+	// The time zones music stats are asked in (the Alpine image has none of its own).
+	_ "time/tzdata"
 
 	"github.com/joho/godotenv"
 

@@ -139,3 +139,84 @@ type MusicLibraryItem struct {
 type MusicLibraryResponse struct {
 	Items []MusicLibraryItem `json:"items"`
 }
+
+// MusicPlay is one song played in the app: when it started (ms since the epoch), how long it
+// really played and where from. ClientID is the app's own id for it, so a retried upload
+// stores it once.
+type MusicPlay struct {
+	ClientID   string     `json:"client_id"`
+	Track      MusicTrack `json:"track"`
+	Artists    []string   `json:"artists"`
+	PlayedAt   int64      `json:"played_at"`
+	ListenedMs int64      `json:"listened_ms"`
+	Completed  bool       `json:"completed"`
+	SourceKind string     `json:"source_kind"`
+	SourceID   string     `json:"source_id"`
+	Device     string     `json:"device"`
+	// Counted is worked out by the server (Last.fm's rule) from ListenedMs and the duration.
+	Counted bool `json:"-"`
+}
+
+type MusicPlaysRequest struct {
+	Plays []MusicPlay `json:"plays"`
+}
+
+// MusicHistoryItem is a counted play, for the listening history.
+type MusicHistoryItem struct {
+	MusicTrack
+	PlayedAt   int64  `json:"played_at"`
+	ListenedMs int64  `json:"listened_ms"`
+	SourceKind string `json:"source_kind"`
+	SourceID   string `json:"source_id"`
+}
+
+type MusicHistoryResponse struct {
+	Items []MusicHistoryItem `json:"items"`
+}
+
+// MusicStatsTrack, MusicStatsArtist and MusicStatsAlbum are a top list's rows: counted plays,
+// and minutes listened (skips included).
+type MusicStatsTrack struct {
+	Track   MusicTrack `json:"track"`
+	Plays   int        `json:"plays"`
+	Minutes int        `json:"minutes"`
+}
+
+type MusicStatsArtist struct {
+	Name     string `json:"name"`
+	CoverURL string `json:"cover_url"`
+	Plays    int    `json:"plays"`
+	Minutes  int    `json:"minutes"`
+}
+
+type MusicStatsAlbum struct {
+	Title    string `json:"title"`
+	Artist   string `json:"artist"`
+	CoverURL string `json:"cover_url"`
+	Plays    int    `json:"plays"`
+	Minutes  int    `json:"minutes"`
+}
+
+// MusicStatsDay is the minutes listened on one day (YYYY-MM-DD in the asked time zone).
+type MusicStatsDay struct {
+	Date    string `json:"date"`
+	Minutes int    `json:"minutes"`
+}
+
+// MusicStats sums up the plays in a period: the base of the stats page and a Wrapped/Replay.
+// ByHour has 24 entries (minutes by local hour) and ByWeekday 7 (Monday first).
+type MusicStats struct {
+	From       int64              `json:"from"`
+	To         int64              `json:"to"`
+	Minutes    int                `json:"minutes"`
+	Plays      int                `json:"plays"`
+	Skips      int                `json:"skips"`
+	Tracks     int                `json:"tracks"`
+	Artists    int                `json:"artists"`
+	TopTracks  []MusicStatsTrack  `json:"top_tracks"`
+	TopArtists []MusicStatsArtist `json:"top_artists"`
+	TopAlbums  []MusicStatsAlbum  `json:"top_albums"`
+	ByHour     []int              `json:"by_hour"`
+	ByWeekday  []int              `json:"by_weekday"`
+	Days       []MusicStatsDay    `json:"days"`
+}

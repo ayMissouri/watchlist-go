@@ -164,6 +164,10 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 			r.Get("/library", musicHandler.ListLibrary)
 			r.Put("/library/{kind}/{id}", musicHandler.SaveToLibrary)
 			r.Delete("/library/{kind}/{id}", musicHandler.RemoveFromLibrary)
+
+			r.Post("/plays", musicHandler.RecordPlays)
+			r.Get("/history", musicHandler.History)
+			r.Get("/stats", musicHandler.Stats)
 		})
 
 		r.Route("/discover", func(r chi.Router) {
