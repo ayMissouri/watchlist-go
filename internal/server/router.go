@@ -18,6 +18,7 @@ import (
 	"github.com/ayMissouri/watchlist-go.git/internal/lobby"
 	"github.com/ayMissouri/watchlist-go.git/internal/meta"
 	"github.com/ayMissouri/watchlist-go.git/internal/middleware"
+	"github.com/ayMissouri/watchlist-go.git/internal/music"
 	"github.com/ayMissouri/watchlist-go.git/internal/tracking"
 )
 
@@ -50,6 +51,7 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 	}
 	lobbyHandler := &handlers.LobbyHandler{DB: database, Lobbies: lobby.NewManager()}
 	musicHandler := &handlers.MusicHandler{DB: database}
+	musicBrowseHandler := &handlers.MusicBrowseHandler{Service: music.NewService()}
 
 	var amiModel handlers.AMIModel
 	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
@@ -129,6 +131,20 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 		})
 
 		// Public browse routes
+		r.Route("/music", func(r chi.Router) {
+			r.Get("/search", musicBrowseHandler.Search)
+			r.Get("/featured", musicBrowseHandler.Featured)
+			r.Get("/trending-artists", musicBrowseHandler.TrendingArtists)
+			r.Get("/new-releases", musicBrowseHandler.NewReleases)
+			r.Get("/curated-playlists", musicBrowseHandler.CuratedPlaylists)
+			r.Get("/genres", musicBrowseHandler.Genres)
+			r.Get("/genre-tracks", musicBrowseHandler.GenreTracks)
+			r.Get("/artist/{id}", musicBrowseHandler.Artist)
+			r.Get("/album/{id}", musicBrowseHandler.Album)
+			r.Get("/playlist/{id}", musicBrowseHandler.Playlist)
+			r.Get("/track/{id}/lyrics", musicBrowseHandler.Lyrics)
+		})
+
 		r.Route("/me/music", func(r chi.Router) {
 			r.Use(middleware.RequireAuth)
 

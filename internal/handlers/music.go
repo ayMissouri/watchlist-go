@@ -72,6 +72,10 @@ func tooLong(s string, n int) bool { return utf8.RuneCountInString(s) > n }
 func cleanMusicTrack(t models.MusicTrack) (models.MusicTrack, error) {
 	t.ID = strings.TrimSpace(t.ID)
 	t.Title = strings.TrimSpace(t.Title)
+	t.TitleShort = strings.TrimSpace(t.TitleShort)
+	if t.TitleShort == "" {
+		t.TitleShort = t.Title
+	}
 	t.Artist = strings.TrimSpace(t.Artist)
 	t.Album = strings.TrimSpace(t.Album)
 	switch {
@@ -79,7 +83,7 @@ func cleanMusicTrack(t models.MusicTrack) (models.MusicTrack, error) {
 		return t, errors.New("track id is required")
 	case t.Title == "" || t.Artist == "":
 		return t, fmt.Errorf("track %s needs a title and artist", t.ID)
-	case tooLong(t.Title, musicMaxFieldLen) || tooLong(t.Artist, musicMaxFieldLen) || tooLong(t.Album, musicMaxFieldLen):
+	case tooLong(t.Title, musicMaxFieldLen) || tooLong(t.TitleShort, musicMaxFieldLen) || tooLong(t.Artist, musicMaxFieldLen) || tooLong(t.Album, musicMaxFieldLen):
 		return t, fmt.Errorf("track %s has a field that is too long", t.ID)
 	case tooLong(t.CoverURL, musicMaxURLLen) || (t.PreviewURL != nil && tooLong(*t.PreviewURL, musicMaxURLLen)):
 		return t, fmt.Errorf("track %s has a URL that is too long", t.ID)

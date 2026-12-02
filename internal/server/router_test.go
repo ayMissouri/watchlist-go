@@ -28,6 +28,20 @@ func TestHealthRoute_NoDB(t *testing.T) {
 	}
 }
 
+func TestMusicSearchIsPublic(t *testing.T) {
+	router := NewRouter(&db.DB{}, meta.NewClient())
+	rr := httptest.NewRecorder()
+	router.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/music/search?q=", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200 without auth, got %d: %s", rr.Code, rr.Body)
+	}
+	for _, section := range []string{`"tracks":[]`, `"artists":[]`, `"albums":[]`, `"playlists":[]`} {
+		if !strings.Contains(rr.Body.String(), section) {
+			t.Errorf("missing %s in %s", section, rr.Body)
+		}
+	}
+}
+
 func TestAnimeWatchlistMounted(t *testing.T) {
 	router := NewRouter(&db.DB{}, meta.NewClient())
 

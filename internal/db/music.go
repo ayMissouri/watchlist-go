@@ -15,7 +15,7 @@ var (
 	ErrMusicReorder = errors.New("track_ids must list every track in the playlist exactly once")
 )
 
-const musicTrackCols = `t.id, t.title, t.artist, t.album, t.cover_url, t.duration_seconds, t.explicit, t.preview_url`
+const musicTrackCols = `t.id, t.title, t.title_short, t.artist, t.album, t.cover_url, t.duration_seconds, t.explicit, t.preview_url, t.track_position`
 
 const musicPlaylistSelect = `
 	SELECT p.id, p.name, p.description,
@@ -38,7 +38,7 @@ func scanMusicPlaylist(row rowScanner) (models.MusicPlaylist, error) {
 
 func scanMusicTrack(row rowScanner, extra ...any) (models.MusicTrack, error) {
 	var t models.MusicTrack
-	dest := append([]any{&t.ID, &t.Title, &t.Artist, &t.Album, &t.CoverURL, &t.DurationSeconds, &t.Explicit, &t.PreviewURL}, extra...)
+	dest := append([]any{&t.ID, &t.Title, &t.TitleShort, &t.Artist, &t.Album, &t.CoverURL, &t.DurationSeconds, &t.Explicit, &t.PreviewURL, &t.TrackPosition}, extra...)
 	err := row.Scan(dest...)
 	return t, err
 }
@@ -49,25 +49,27 @@ func upsertMusicTracks(ctx context.Context, tx pgx.Tx, tracks []models.MusicTrac
 		return nil
 	}
 	n := len(tracks)
-	ids, titles, artists, albums, covers := make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
-	durations, explicit, previews := make([]int32, n), make([]bool, n), make([]*string, n)
+	ids, titles, titleShorts, artists, albums, covers := make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n), make([]string, n)
+	durations, explicit, previews, positions := make([]int32, n), make([]bool, n), make([]*string, n), make([]int32, n)
 	for i, t := range tracks {
-		ids[i], titles[i], artists[i], albums[i], covers[i] = t.ID, t.Title, t.Artist, t.Album, t.CoverURL
-		durations[i], explicit[i], previews[i] = int32(t.DurationSeconds), t.Explicit, t.PreviewURL
+		ids[i], titles[i], titleShorts[i], artists[i], albums[i], covers[i] = t.ID, t.Title, t.TitleShort, t.Artist, t.Album, t.CoverURL
+		durations[i], explicit[i], previews[i], positions[i] = int32(t.DurationSeconds), t.Explicit, t.PreviewURL, int32(t.TrackPosition)
 	}
 	_, err := tx.Exec(ctx, `
-		INSERT INTO music_tracks (id, title, artist, album, cover_url, duration_seconds, explicit, preview_url)
-		SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::int[], $7::bool[], $8::text[])
+		INSERT INTO music_tracks (id, title, title_short, artist, album, cover_url, duration_seconds, explicit, preview_url, track_position)
+		SELECT * FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::int[], $8::bool[], $9::text[], $10::int[])
 		ON CONFLICT (id) DO UPDATE SET
 		    title            = EXCLUDED.title,
+		    title_short      = EXCLUDED.title_short,
 		    artist           = EXCLUDED.artist,
 		    album            = EXCLUDED.album,
 		    cover_url        = EXCLUDED.cover_url,
 		    duration_seconds = EXCLUDED.duration_seconds,
 		    explicit         = EXCLUDED.explicit,
 		    preview_url      = EXCLUDED.preview_url,
+		    track_position   = EXCLUDED.track_position,
 		    updated_at       = NOW()
-	`, ids, titles, artists, albums, covers, durations, explicit, previews)
+	`, ids, titles, titleShorts, artists, albums, covers, durations, explicit, previews, positions)
 	return err
 }
 
