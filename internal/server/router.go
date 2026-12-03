@@ -51,6 +51,7 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 	}
 	lobbyHandler := &handlers.LobbyHandler{DB: database, Lobbies: lobby.NewManager()}
 	musicHandler := &handlers.MusicHandler{DB: database}
+	youtubeHandler := &handlers.YoutubeHandler{DB: database}
 	musicBrowseHandler := &handlers.MusicBrowseHandler{Service: music.NewService()}
 
 	var amiModel handlers.AMIModel
@@ -168,6 +169,18 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 			r.Post("/plays", musicHandler.RecordPlays)
 			r.Get("/history", musicHandler.History)
 			r.Get("/stats", musicHandler.Stats)
+		})
+
+		r.Route("/me/youtube", func(r chi.Router) {
+			r.Use(middleware.RequireAuth)
+
+			r.Post("/events", youtubeHandler.RecordEvents)
+			r.Get("/events", youtubeHandler.Events)
+			r.Get("/subscriptions", youtubeHandler.Subscriptions)
+			r.Get("/ratings", youtubeHandler.Ratings)
+			r.Get("/history", youtubeHandler.History)
+			r.Delete("/history", youtubeHandler.DeleteHistory)
+			r.Delete("/history/{videoId}", youtubeHandler.DeleteHistory)
 		})
 
 		r.Route("/discover", func(r chi.Router) {
