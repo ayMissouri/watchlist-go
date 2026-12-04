@@ -70,7 +70,7 @@ func TestMusicConnect(t *testing.T) {
 	if _, _, err := b.Read(ctx); err == nil {
 		t.Fatal("the old connection should be closed")
 	}
-	b2.CloseNow()
+	_ = b2.CloseNow()
 	expect(a, `{"devices":[`+aDev+`]}`)
 
 	write(a, `{"to":"x","data":3}`)

@@ -52,7 +52,7 @@ func (h *MusicConnectHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return // Accept has answered
 	}
-	defer c.CloseNow()
+	defer func() { _ = c.CloseNow() }()
 	c.SetReadLimit(connectMaxMessage)
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
@@ -66,12 +66,12 @@ func (h *MusicConnectHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	}
 	if json.Unmarshal(raw, d) != nil || d.ID == "" ||
 		tooLong(d.ID, musicMaxNameLen) || tooLong(d.Name, musicMaxNameLen) || tooLong(d.Kind, musicMaxNameLen) {
-		c.Close(websocket.StatusPolicyViolation, "the first message is the device: id, name and kind")
+		_ = c.Close(websocket.StatusPolicyViolation, "the first message is the device: id, name and kind")
 		return
 	}
 	user := middleware.ClaimsFromCtx(r).UserID
 	if !h.join(user, d) {
-		c.Close(websocket.StatusPolicyViolation, "too many devices")
+		_ = c.Close(websocket.StatusPolicyViolation, "too many devices")
 		return
 	}
 	defer h.leave(user, d)
