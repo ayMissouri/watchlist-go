@@ -10,6 +10,7 @@ require (
 
 require (
 	github.com/anthropics/anthropic-sdk-go v1.82.0
+	github.com/coder/websocket v1.8.15
 	github.com/swaggo/http-swagger/v2 v2.0.2
 	github.com/swaggo/swag v1.16.6
 	golang.org/x/oauth2 v0.36.0

@@ -63,6 +63,7 @@ func NewRouter(database *db.DB, metaClient *meta.Client) http.Handler {
 	amiHandler := handlers.NewAMIHandler(database, amiModel)
 
 	r.With(middleware.RequireAuth).Get("/lobbies/{code}/stream", lobbyHandler.Stream)
+	r.With(middleware.RequireAuth).Get("/me/music/connect", (&handlers.MusicConnectHandler{}).Connect)
 	r.With(middleware.RequireAuth).Post("/ami", amiHandler.Generate)
 
 	r.Group(func(r chi.Router) {
