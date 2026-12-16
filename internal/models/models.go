@@ -281,6 +281,7 @@ type AnimeDetail struct {
 	Studios     []string `json:"studios,omitempty"`
 	Score       string   `json:"score,omitempty"`
 	Poster      string   `json:"poster,omitempty"`
+	Background  string   `json:"background,omitempty"`
 	Links       []Link   `json:"links,omitempty"`
 }
 

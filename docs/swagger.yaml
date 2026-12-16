@@ -13,6 +13,9 @@ definitions:
     type: object
   github_com_ayMissouri_watchlist-go_git_internal_models.AnimeDetail:
     properties:
+      background:
+        description: wide art from TMDB or AniList
+        type: string
       description:
         type: string
       english_name:

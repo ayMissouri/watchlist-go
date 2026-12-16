@@ -2609,6 +2609,10 @@ const docTemplate = `{
         "github_com_ayMissouri_watchlist-go_git_internal_models.AnimeDetail": {
             "type": "object",
             "properties": {
+                "background": {
+                    "description": "wide art from TMDB or AniList",
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },

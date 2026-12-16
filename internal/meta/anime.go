@@ -98,6 +98,7 @@ func (c *Client) AnimeDetail(ctx context.Context, id, lang string) (*models.Anim
 		Studios:     names(a.Studios),
 		Score:       rating(a.Mean, a.NumScoringUsers),
 		Poster:      poster(a.malNode),
+		Background:  c.animeBanner(ctx, a.ID),
 		Links:       []models.Link{{Name: "MyAnimeList", Category: "mal", URL: "https://myanimelist.net/anime/" + malID}},
 	}, nil
 }

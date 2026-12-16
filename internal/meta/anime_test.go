@@ -39,7 +39,7 @@ func newAnimeTestClient(t *testing.T) (*Client, *atomic.Int32) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
-		if r.Header.Get("X-MAL-CLIENT-ID") != "m" {
+		if r.URL.Path != "/anilist" && r.Header.Get("X-MAL-CLIENT-ID") != "m" {
 			t.Errorf("%s: missing MAL client id header", r.URL.Path)
 		}
 		mux.ServeHTTP(w, r)
@@ -50,6 +50,7 @@ func newAnimeTestClient(t *testing.T) (*Client, *atomic.Int32) {
 	c.httpClient = srv.Client()
 	c.malBaseURL = srv.URL
 	c.malClientID = "m"
+	c.anilistURL = srv.URL + "/anilist"
 	return c, &requests
 }
 

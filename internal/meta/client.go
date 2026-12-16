@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ayMissouri/watchlist-go.git/internal/models"
@@ -26,6 +27,7 @@ const (
 	maxCacheEntries = 2000
 
 	imageBase = "https://image.tmdb.org/t/p/"
+	backdropSize = "w1920_and_h1080_bestv2"
 
 	catalogPages      = 2
 	seasonsPerRequest = 20
@@ -55,6 +57,9 @@ type Client struct {
 	malBaseURL  string
 	malClientID string
 	jikanBaseURL string
+	anilistURL   string
+
+	tmdbPaths atomic.Pointer[map[int]string]
 
 	mu    sync.RWMutex
 	cache map[string]cacheEntry
@@ -76,6 +81,7 @@ func NewClient() *Client {
 	if c.jikanBaseURL == "" {
 		log.Print("meta: JIKAN_URL is not set, anime episode lists will only be numbered")
 	}
+	go c.keepTmdbPaths()
 	return c
 }
 
@@ -87,6 +93,7 @@ func newClient(baseURL, apiKey, region string) *Client {
 		region:     region,
 		sem:        make(chan struct{}, maxInFlight),
 		cache:      map[string]cacheEntry{},
+		anilistURL: "https://graphql.anilist.co",
 	}
 }
 
@@ -128,6 +135,10 @@ func (c *Client) getOnce(ctx context.Context, u, path string, hdr http.Header, o
 		return fmt.Errorf("build request: %w", err)
 	}
 	maps.Copy(req.Header, hdr)
+	return c.do(req, path, out)
+}
+
+func (c *Client) do(req *http.Request, path string, out any) error {
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return fmt.Errorf("fetch %s: %w", path, err)
@@ -382,7 +393,7 @@ func toCollection(c tmdbCollection) models.Collection {
 		Name:       c.Name,
 		Overview:   c.Overview,
 		Poster:     image("w500", c.PosterPath),
-		Background: image("w1280", c.BackdropPath),
+		Background: image(backdropSize, c.BackdropPath),
 	}
 }
 
@@ -647,7 +658,7 @@ func toDetail(d *tmdbDetail, mediaType string) models.MovieDetail {
 		ImdbRating:     rating(d.VoteAverage, d.VoteCount),
 		Popularity:     d.Popularity,
 		Poster:         image("w500", d.PosterPath),
-		Background:     image("w1280", d.BackdropPath),
+		Background:     image(backdropSize, d.BackdropPath),
 		Logo:           logo(d.Images.Logos),
 		Trailers:       trailers,
 		TrailerStreams: streams,
